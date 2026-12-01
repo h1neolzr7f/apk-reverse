@@ -195,7 +195,7 @@ def main(argv=None):
     targets = collect_targets(args.path)
     if not targets:
         print("no capture files found in the given path(s)", file=sys.stderr)
-        return 1
+        return 2
 
     dump_dir = None
     if args.dump:
@@ -205,6 +205,10 @@ def main(argv=None):
     all_records = []
     total_extracted = 0
     total_skipped = 0
+    for t in targets:
+        if not os.path.isfile(t):
+            print("cannot read %s: file not found" % t, file=sys.stderr)
+            return 2
     for t in targets:
         records, extracted, skipped = scan_file(
             t, args.chunk_size, args.min_size,

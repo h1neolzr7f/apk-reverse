@@ -134,7 +134,11 @@ def main():
                     help='print the summary block only')
     args = ap.parse_args()
 
-    st = parse_log(args.log)
+    try:
+        st = parse_log(args.log)
+    except OSError as exc:
+        print('error reading %s: %s' % (args.log, exc), file=sys.stderr)
+        sys.exit(2)
 
     print('== summary ==')
     for name, info in st['mods'].items():

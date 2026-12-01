@@ -50,11 +50,9 @@ try:
     from capstone import Cs, CS_ARCH_ARM64, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB
     from capstone.arm64 import ARM64_OP_IMM, ARM64_OP_REG
     from capstone.arm import ARM_OP_IMM, ARM_OP_REG
+    _HAS_CAPSTONE = True
 except ImportError:  # pragma: no cover - dependency message is the point
-    sys.stderr.write(
-        "capstone is required: python -m pip install capstone\n"
-        "(this repository's other native scripts use it as well)\n")
-    raise SystemExit(1)
+    _HAS_CAPSTONE = False
 
 # arm64 syscall numbers (linux, asm-generic). Only the ones worth naming: a scan
 # report that names `futex` is more useful than one that prints 98.
@@ -339,7 +337,13 @@ def main(argv=None):
             data = fh.read()
     except OSError as exc:
         sys.stderr.write("cannot read %s: %s\n" % (args.path, exc))
-        return 1
+        return 2
+
+    if not _HAS_CAPSTONE:
+        sys.stderr.write(
+            "capstone is required: python -m pip install capstone\n"
+            "(this repository's other native scripts use it as well)\n")
+        return 3
 
     segs = None
     arch = args.arch

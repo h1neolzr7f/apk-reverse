@@ -68,14 +68,21 @@ def patch_one(path, decl_wanted, registers, body):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help'):
+        print(__doc__)
+        return 0
     if len(sys.argv) < 3:
         print(__doc__)
         return 2
     tree = sys.argv[1]
     spec = sys.argv[2]
     dry = '--dry-run' in sys.argv
-    with open(spec, 'r', encoding='utf-8') as f:
-        patches = json.load(f)
+    try:
+        with open(spec, 'r', encoding='utf-8') as f:
+            patches = json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        print('error reading patch spec %s: %s' % (spec, exc), file=sys.stderr)
+        return 2
     ok = fail = 0
     for p in patches:
         full = os.path.join(tree, p['file'].replace('/', os.sep))

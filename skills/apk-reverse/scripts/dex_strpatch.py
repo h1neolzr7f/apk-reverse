@@ -93,7 +93,12 @@ def main():
     if len(ob) != len(nb):
         print('[FAIL] length mismatch: %d vs %d (must be equal)' % (len(ob), len(nb)))
         return 1
-    data = bytearray(open(src, 'rb').read())
+    try:
+        with open(src, 'rb') as fh:
+            data = bytearray(fh.read())
+    except OSError as exc:
+        print('error reading %s: %s' % (src, exc), file=sys.stderr)
+        return 2
     if data[:8] != b'dex\n035\x00' and data[:4] != b'dex\n':
         print('[warn] unexpected magic: %r' % bytes(data[:8]))
     n = data.count(ob)

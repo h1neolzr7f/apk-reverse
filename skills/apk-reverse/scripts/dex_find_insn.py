@@ -219,7 +219,11 @@ def main(argv):
                     help="also print hits from methods whose decode did not align")
     args = ap.parse_args(argv[1:])
 
-    dex, entry = load_dex(args.target, args.entry)
+    try:
+        dex, entry = load_dex(args.target, args.entry)
+    except OSError as exc:
+        print('error reading %s: %s' % (args.target, exc), file=sys.stderr)
+        return 2
     problems = dex.check()
     if problems:
         print("structural problems in %s (%s):" % (args.target, entry))

@@ -640,6 +640,9 @@ def load_dex(source, entry=None):
 
 
 def main(argv):
+    if len(argv) > 1 and argv[1] in ('-h', '--help'):
+        print(__doc__)
+        return 0
     if len(argv) != 5:
         print(__doc__)
         return 2

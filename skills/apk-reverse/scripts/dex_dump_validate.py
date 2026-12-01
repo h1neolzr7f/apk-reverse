@@ -321,7 +321,7 @@ def main(argv=None):
     files = collect_files(args.path)
     if not files:
         print("no .dex files found in the given path(s)", file=sys.stderr)
-        return 1
+        return 2
 
     profiles = [profile_dex(f, args.find, args.trim) for f in files]
     valid = [p for p in profiles if "error" not in p]

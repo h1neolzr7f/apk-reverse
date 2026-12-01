@@ -440,7 +440,8 @@ def main():
     try:
         elf = load(args.so)
     except Exception as e:
-        sys.exit("error: %s" % e)
+        print("error: %s" % e, file=sys.stderr)
+        sys.exit(2)
 
     if args.diff:
         cmd_diff(elf, args)

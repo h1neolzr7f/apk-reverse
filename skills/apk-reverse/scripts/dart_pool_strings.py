@@ -223,7 +223,12 @@ def main():
                          '(repeatable; the reliable way to locate a known literal)')
     a = ap.parse_args()
 
-    blob = open(a.sample, 'rb').read()
+    try:
+        with open(a.sample, 'rb') as fh:
+            blob = fh.read()
+    except OSError as exc:
+        print('error reading %s: %s' % (a.sample, exc), file=sys.stderr)
+        return 2
 
     if a.find:
         return search(blob, a.find)

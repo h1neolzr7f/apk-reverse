@@ -201,7 +201,8 @@ def main():
     args = ap.parse_args()
 
     if not os.path.exists(args.logfile):
-        sys.exit("no such file: %s" % args.logfile)
+        print("no such file: %s" % args.logfile, file=sys.stderr)
+        sys.exit(2)
     with open(args.logfile, "r", encoding="utf-8", errors="replace") as fh:
         text = fh.read()
 

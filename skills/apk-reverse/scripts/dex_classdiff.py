@@ -78,8 +78,12 @@ def main():
                     help='print only the summary counts')
     args = ap.parse_args()
 
-    A = class_map(args.a)
-    B = class_map(args.b)
+    try:
+        A = class_map(args.a)
+        B = class_map(args.b)
+    except OSError as exc:
+        print('error reading dex: %s' % exc, file=sys.stderr)
+        sys.exit(2)
     only_a = sorted(set(A) - set(B))
     only_b = sorted(set(B) - set(A))
 

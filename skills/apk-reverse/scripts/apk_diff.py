@@ -79,7 +79,8 @@ def main():
         a = snapshot(args.original)
         b = snapshot(args.modified)
     except Exception as e:
-        sys.exit("error reading APK: %s" % e)
+        print("error reading APK: %s" % e, file=sys.stderr)
+        sys.exit(2)
 
     only_a = sorted(set(a) - set(b))
     only_b = sorted(set(b) - set(a))

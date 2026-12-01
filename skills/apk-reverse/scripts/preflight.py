@@ -230,7 +230,8 @@ def main() -> int:
 
 def finish(r: Report, as_json: bool) -> int:
     if as_json:
-        print(json.dumps({"worst": r.worst(),
+        print(json.dumps({"status": r.worst().lower(),
+                          "worst": r.worst(),
                           "rows": [dict(level=lv, area=ar, detail=d, fix=f) for lv, ar, d, f in r.rows]},
                          indent=2, ensure_ascii=False))
         return 1 if r.worst() == BLOCKER else 0

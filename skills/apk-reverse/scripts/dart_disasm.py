@@ -187,6 +187,10 @@ def main():
     ap.add_argument('--index', metavar='CALLERS_JSON')
     a = ap.parse_args()
 
+    if not os.path.isfile(a.sample):
+        print('error: sample not found: %s' % a.sample, file=sys.stderr)
+        return 2
+
     if a.build_index:
         return build_index(a.sample, a.build_index)
     if a.index:

@@ -47,8 +47,7 @@ import time
 try:
     import frida
 except ImportError:  # pragma: no cover
-    sys.stderr.write("frida is required: pip install frida (host package must match the device server)\n")
-    sys.exit(2)
+    frida = None
 
 
 # Device-side failures worth retrying: a target that is still starting, a server
@@ -405,6 +404,10 @@ def main(argv=None):
 
     if opts.mode == "call" and not opts.export:
         parser.error("--mode call requires --export")
+
+    if frida is None:
+        sys.stderr.write("frida is required: pip install frida (host package must match the device server)\n")
+        return 3
 
     bridge = RpcBridge(opts)
     try:
