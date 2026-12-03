@@ -44,7 +44,12 @@ game-reserve/
 
 # sandbox installs made while testing `npx skills add .` against this repo
 .claude/
-.agents/
+# Keep ignoring installed skills, but let the tracked Codex marketplace through.
+# A bare `.agents/` here would hide it and git would refuse to descend to un-ignore it.
+.agents/*
+!.agents/plugins/
+.agents/plugins/*
+!.agents/plugins/marketplace.json
 *.log
 *.jsonl
 *.pcap

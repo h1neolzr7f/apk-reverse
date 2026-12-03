@@ -1,0 +1,20 @@
+{
+  "name": "apk-reverse",
+  "interface": {
+    "displayName": "APK Reverse plugins"
+  },
+  "plugins": [
+    {
+      "name": "apk-reverse",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Security"
+    }
+  ]
+}
