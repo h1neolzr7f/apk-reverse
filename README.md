@@ -10,12 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/newliver666/apk-reverse/stargazers"><img src="https://img.shields.io/github/stars/newliver666/apk-reverse?style=flat-square&label=stars&color=49454F" alt="stars"></a>
-  <a href="https://github.com/newliver666/apk-reverse/network/members"><img src="https://img.shields.io/github/forks/newliver666/apk-reverse?style=flat-square&label=forks&color=49454F" alt="forks"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/newliver666/apk-reverse?style=flat-square&color=49454F" alt="license"></a>
+  <a href="https://codeberg.org/reverse-skill-lab/apk-reverse/stars"><img src="https://img.shields.io/badge/stars-codeberg-49454F?style=flat-square&logo=codeberg&logoColor=white" alt="stars"></a>
+  <a href="https://codeberg.org/reverse-skill-lab/apk-reverse/forks"><img src="https://img.shields.io/badge/forks-codeberg-49454F?style=flat-square&logo=codeberg&logoColor=white" alt="forks"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-49454F?style=flat-square" alt="license"></a>
   <img src="https://img.shields.io/badge/python-3.9%2B-49454F?style=flat-square&logo=python&logoColor=white" alt="python">
   <img src="https://img.shields.io/badge/platform-android-49454F?style=flat-square&logo=android&logoColor=white" alt="android">
-  <a href="https://github.com/newliver666/apk-reverse/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/newliver666/apk-reverse/ci.yml?style=flat-square&label=ci&color=49454F" alt="ci"></a>
+  <a href="https://codeberg.org/reverse-skill-lab/apk-reverse/src/branch/main/.github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-workflow-49454F?style=flat-square" alt="ci"></a>
 </p>
 
 <p align="center">
@@ -150,8 +150,9 @@ measurements.
 ## Structure
 
 `SKILL.md`, `references/` and `scripts/` are all inside the skill directory, `skills/apk-reverse/`.
-Everything at the repository root is maintenance tooling shared across skills, not part of an
-installed skill.
+Everything else at the repository root is maintenance tooling shared across skills, not part of an
+installed skill — except the plugin manifests (`.claude-plugin/`, `.codex-plugin/` and
+`.agents/plugins/`), which package that one skill and ship no content of their own.
 
 ```
 SKILL.md                  a procedure with gates, not background reading:
@@ -193,6 +194,36 @@ references/               loaded on demand, one topic each
                               Begins with the snapshot-decoding front end it depends on (aotopsy or
                               blutter) because the pool listing is an input, not something this skill
                               produces itself
+  unity-runtime.md            Unity from the two files that decide everything: Mono
+                              (`Assembly-CSharp.dll`) versus IL2CPP (`libil2cpp.so` plus
+                              `global-metadata.dat`), dumping the pair with Il2CppDumper and
+                              importing the tables into IDA in the order that works, the
+                              dnSpy-Unity-mono patch that makes a retail Mono player accept a
+                              debugger, a run-time class lookup over frida-il2cpp-bridge, and
+                              the audit probes when the deliverable is a report
+  unity-lua-and-assetbundles.md
+                              the Unity that is neither plain Mono nor IL2CPP: Lua logic in a
+                              bundle (xLua/tolua/SLua), the Lua 5.1 header-byte tamper, bundle
+                              CRC in the manifest the game actually reads, partial-encryption
+                              windows, UnityFS rebuild traps (layout loss, stripped dependency
+                              null, compressed == raw), TextAsset read-back, and half-encrypted
+                              Mono assemblies behind a publisher shell
+  il2cpp-protected-metadata.md
+                              when that pair is not readable: absent, 0-byte, encrypted or
+                              embedded metadata, the consumer-side dump, version-independent
+                              header sizing, XOR/VM/XXTEA container shapes, the live-image dump
+                              and the ELF repair that makes it usable
+  linker-and-soinfo-repair.md loading, dumping or repairing a .so by hand: the `dlopen` pipeline
+                              as a loader spec, load_bias and segment arithmetic, DT_* parsing,
+                              relocation rules and the two biases, minimal `soinfo` repair,
+                              anti-dump header XOR, and where a dump is valid
+  vm-protector-analysis.md    a native VM protector with virtual eflags: no cmp/sub/jcc, a flags
+                              slot, NAND lowering, branchless select, data-anchored breakpoints
+                              and trace-then-search-by-constant; handler slicing stays in
+                              native-vm-recovery.md
+  python-bytecode-recovery.md Python bytecode behind Pyarmor/PyInstaller: key schedule, AES-CTR
+                              nonce rules, the 12-byte VM, version-gated pyc parsing, the
+                              extra-section TLV and per-object/per-string decryption
   native-and-so.md            .so hosts, DT_NEEDED vs JNI_OnLoad, relocation limits,
                               relocation-free bootstrapping, replacing Java methods natively,
                               and which ABI/library is *actually loaded and executing*
@@ -200,6 +231,10 @@ references/               loaded on demand, one topic each
                               mechanisms, how to tell which one actually fires, how to find the
                               site, forged section headers, function boundaries from
                               PT_GNU_EH_FRAME, scanner traps, and neutralising safely
+  ida-so-debugging.md         attaching a real debugger instead of hooking: IDA's `dbgsrv` with
+                              the ABI match, `am start -D` plus the JDWP handshake that actually
+                              releases the process, and the `extractNativeLibs="false"` failure
+                              where the library is mapped from `base.apk` and no breakpoint binds
   detection-and-anti-analysis.md  when the app fights back or the tool cannot run here: telling
                               detection apart from a broken environment, deciding by cost instead
                               of escalating, recognising an environment where dynamic analysis
@@ -488,10 +523,10 @@ This repository is a **skills repository**: the skill lives at `skills/apk-rever
 layout the `skills` CLI resolves, and it is installed by name rather than by copying a directory:
 
 ```
-npx skills add newliver666/apk-reverse              # install every skill in the repo
-npx skills add newliver666/apk-reverse --list       # list what is here, install nothing
-npx skills add newliver666/apk-reverse --skill apk-reverse -y
-npx skills use  newliver666/apk-reverse@apk-reverse # use it once, without installing
+npx skills add https://codeberg.org/reverse-skill-lab/apk-reverse              # install every skill in the repo
+npx skills add https://codeberg.org/reverse-skill-lab/apk-reverse --list       # list what is here, install nothing
+npx skills add https://codeberg.org/reverse-skill-lab/apk-reverse --skill apk-reverse -y
+npx skills use  https://codeberg.org/reverse-skill-lab/apk-reverse --skill apk-reverse # use it once, without installing
 ```
 
 The CLI symlinks the skill into your agent's skills directory by default (`--copy` makes independent
@@ -501,6 +536,43 @@ selects a single skill once a second one exists.
 
 Once installed, the agent loads `SKILL.md` when a task matches its description, and pulls in
 `references/*` only as needed. No global state, no machine-specific paths, and no build step.
+
+### Also installable as a plugin (Claude Code / Codex)
+
+The same skill is packaged as a plugin for both agent CLIs. A plugin installs and updates the skill
+as one unit; the `npx skills add` route above installs just the skill folder and does not need either
+plugin.
+
+**Claude Code** — add this repository as a marketplace, then install from it:
+
+```
+/plugin marketplace add https://codeberg.org/reverse-skill-lab/apk-reverse
+/plugin install apk-reverse@apk-reverse
+```
+
+The shell equivalents are `claude plugin marketplace add https://codeberg.org/reverse-skill-lab/apk-reverse` and
+`claude plugin install apk-reverse@apk-reverse`. The skill appears as `/apk-reverse:apk-reverse`.
+To load a local checkout without installing, use `claude --plugin-dir .`.
+
+**Codex** — add the same repository as a marketplace, then add the plugin:
+
+```
+codex plugin marketplace add https://codeberg.org/reverse-skill-lab/apk-reverse
+codex plugin add apk-reverse@apk-reverse
+```
+
+Restart Codex so the new skill is picked up; invoke it with `$apk-reverse` or let the description
+trigger it implicitly. `codex plugin list --json` shows what was installed.
+
+The plugin files are manifests only — `.claude-plugin/plugin.json` and
+`.claude-plugin/marketplace.json` for Claude Code, `.codex-plugin/plugin.json` and
+`.agents/plugins/marketplace.json` for Codex. All four point at the one skill in
+`skills/apk-reverse/`; no skill content is duplicated.
+
+Verification status: the files were checked against each vendor's published plugin format and by
+`tests/unit/test_plugin_manifests.py` (required fields, path resolution and cross-manifest
+agreement). Neither `claude` nor `codex` was installed on the machine where this was written, so a
+real install round-trip is `unverified`; run the commands above before treating it as `observed`.
 
 ## Requirements
 
@@ -591,10 +663,12 @@ whose measurements disagreed with them. A **hardware pass** then added the layer
 software tooling: **hardware watchpoints** with their honest `TracerPid` ledger, **ETE/TRBE
 differential tracing** with its five gates, and **kernel-side injection templates** — every
 host-checkable piece measured, every device-bound piece labelled `unverified` until a gate
-opens. Unity/IL2CPP logic recovery,
-React Native/Hermes bytecode internals, and defeating a server-side authority are **not**
-covered, and the skill is written to say so and stop rather than apply the nearest
-documented procedure to a target it was not written for.
+opens. Unity/IL2CPP logic recovery (including
+the protected-metadata case), linker-level `.so` repair, VM-protector idioms, Python/Pyarmor
+bytecode recovery and attaching a real debugger to a `.so` are **documented routes, not
+measurements** — absorbed from public write-ups and labelled `unverified` throughout. React Native/Hermes bytecode internals and
+defeating a server-side authority are **not** covered, and the skill is written to say so and stop
+rather than apply the nearest documented procedure to a target it was not written for.
 
 Four qualifications that the Coverage section states in full and that belong here too:
 

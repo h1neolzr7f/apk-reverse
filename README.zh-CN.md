@@ -10,12 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/newliver666/apk-reverse/stargazers"><img src="https://img.shields.io/github/stars/newliver666/apk-reverse?style=flat-square&label=stars&color=49454F" alt="stars"></a>
-  <a href="https://github.com/newliver666/apk-reverse/network/members"><img src="https://img.shields.io/github/forks/newliver666/apk-reverse?style=flat-square&label=forks&color=49454F" alt="forks"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/newliver666/apk-reverse?style=flat-square&color=49454F" alt="license"></a>
+  <a href="https://codeberg.org/reverse-skill-lab/apk-reverse/stars"><img src="https://img.shields.io/badge/stars-codeberg-49454F?style=flat-square&logo=codeberg&logoColor=white" alt="stars"></a>
+  <a href="https://codeberg.org/reverse-skill-lab/apk-reverse/forks"><img src="https://img.shields.io/badge/forks-codeberg-49454F?style=flat-square&logo=codeberg&logoColor=white" alt="forks"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-49454F?style=flat-square" alt="license"></a>
   <img src="https://img.shields.io/badge/python-3.9%2B-49454F?style=flat-square&logo=python&logoColor=white" alt="python">
   <img src="https://img.shields.io/badge/platform-android-49454F?style=flat-square&logo=android&logoColor=white" alt="android">
-  <a href="https://github.com/newliver666/apk-reverse/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/newliver666/apk-reverse/ci.yml?style=flat-square&label=ci&color=49454F" alt="ci"></a>
+  <a href="https://codeberg.org/reverse-skill-lab/apk-reverse/src/branch/main/.github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-workflow-49454F?style=flat-square" alt="ci"></a>
 </p>
 
 <p align="center">
@@ -76,7 +76,7 @@
 
 ## 结构
 
-`SKILL.md`、`references/` 与 `scripts/` 都在 skill 目录 `skills/apk-reverse/` 内。仓库根目录下的一切是跨 skill 共享的维护工具，不属于已安装的 skill。
+`SKILL.md`、`references/` 与 `scripts/` 都在 skill 目录 `skills/apk-reverse/` 内。仓库根目录下的其他内容是跨 skill 共享的维护工具，不属于已安装的 skill —— 例外是插件清单（`.claude-plugin/`、`.codex-plugin/` 和 `.agents/plugins/`），它们只打包那一个 skill，自身不含任何 skill 内容。
 
 ```
 SKILL.md                  带 gate 的流程，不是背景阅读材料：
@@ -115,6 +115,31 @@ references/               按需加载，每个文件一个主题
                               识别业务逻辑的三种签名、定位、打补丁。
                               开篇先讲它所依赖的 snapshot 解码前端（aotopsy 或
                               blutter），因为 pool 列表是输入，不是本 skill 自己产出的东西
+  unity-runtime.md            用两个决定一切的文件进入 Unity：Mono（`Assembly-CSharp.dll`）
+                              与 IL2CPP（`libil2cpp.so` + `global-metadata.dat`）的区分、
+                              用 Il2CppDumper 导出这一对文件、按能成功的顺序把表导入 IDA、
+                              让零售 Mono 播放器接受调试器的 dnSpy-Unity-mono 补丁、
+                              基于 frida-il2cpp-bridge 的运行时类查找，以及交付物是报告时的审计探针
+  unity-lua-and-assetbundles.md
+                              既不是纯 Mono 也不是 IL2CPP 的 Unity：逻辑在 Lua bundle 里
+                              （xLua/tolua/SLua）、Lua 5.1 头字节篡改、游戏真正读取的 manifest
+                              CRC、局部加密窗口、UnityFS 重建陷阱（布局丢失、依赖被剥后返回
+                              null、压缩大小等于原始大小）、TextAsset 读回，以及发行方壳后面的
+                              半加密 Mono 程序集
+  il2cpp-protected-metadata.md
+                              当这一对不可读时：缺失、0 字节、加密或内嵌的 metadata、
+                              从消费端 dump、不信任版本号的 header 定长、XOR/VM/XXTEA
+                              容器形态、活体镜像 dump，以及让 dump 可用的 ELF 修复
+  linker-and-soinfo-repair.md 手工加载、dump 或修复 .so：把 `dlopen` 管线当作 loader
+                              规范、load_bias 与段映射算术、DT_* 解析、重定位规则与
+                              两个 bias、最小 `soinfo` 修复、反 dump 的 header XOR，
+                              以及 dump 在哪个窗口内有效
+  vm-protector-analysis.md    带虚拟 eflags 的 native VM 保护：没有 cmp/sub/jcc、只有
+                              flags 槽、NAND 降级、无分支选择、数据锚定断点与
+                              「先 trace 再按常量搜索」；handler 切片仍在 native-vm-recovery.md
+  python-bytecode-recovery.md Pyarmor/PyInstaller 之后的 Python 字节码：密钥调度、
+                              AES-CTR nonce 规则、12 字节 VM、按版本分支的 pyc 解析、
+                              extra section TLV 与按 code object/字符串解密
   native-and-so.md            .so 宿主、DT_NEEDED vs JNI_OnLoad、重定位限制、
                               免重定位的 bootstrap、用 native 替换 Java 方法，
                               以及*实际加载并执行*的是哪个 ABI/库
@@ -122,6 +147,10 @@ references/               按需加载，每个文件一个主题
                               如何判断实际触发的是哪一个、如何定位现场、
                               伪造的 section header、由 PT_GNU_EH_FRAME 推出的
                               函数边界、扫描器陷阱，以及安全地失效化
+  ida-so-debugging.md            接一个真正的调试器而不是 hook：ABI 匹配的 IDA `dbgsrv`、
+                              `am start -D` 加真正放行进程的 JDWP 握手，以及
+                              `extractNativeLibs="false"`——库直接从 `base.apk` 映射、
+                              断点无处可绑的失败
   detection-and-anti-analysis.md  当 app 反击，或工具在这里跑不起来时：把检测与
                               环境损坏区分开、按成本而不是按升级来决策、认出
                               动态分析根本无效的环境，并把「挡住我的分析」这个问题
@@ -396,15 +425,49 @@ scripts/                  参数化、与路径无关
 这个仓库是一个 **skills 仓库**：skill 位于 `skills/apk-reverse/`，这正是 `skills` CLI 解析的布局；安装是按名字进行的，而不是复制一个目录：
 
 ```
-npx skills add newliver666/apk-reverse              # install every skill in the repo
-npx skills add newliver666/apk-reverse --list       # list what is here, install nothing
-npx skills add newliver666/apk-reverse --skill apk-reverse -y
-npx skills use  newliver666/apk-reverse@apk-reverse # use it once, without installing
+npx skills add https://codeberg.org/reverse-skill-lab/apk-reverse              # install every skill in the repo
+npx skills add https://codeberg.org/reverse-skill-lab/apk-reverse --list       # list what is here, install nothing
+npx skills add https://codeberg.org/reverse-skill-lab/apk-reverse --skill apk-reverse -y
+npx skills use  https://codeberg.org/reverse-skill-lab/apk-reverse --skill apk-reverse # use it once, without installing
 ```
 
 CLI 默认把 skill 软链进你的 agent 的 skills 目录（`--copy` 则生成独立副本），`-g` 为所有项目安装而不是仅当前项目。仓库里只有一个 skill 时，`--skill apk-reverse` 今天是多余的；这里把它写出来，是因为等第二个 skill 存在时，正是它用来选中单个 skill。
 
 安装后，agent 在任务匹配其描述时加载 `SKILL.md`，并且只在需要时拉入 `references/*`。没有全局状态，没有与机器绑定的路径，也没有构建步骤。
+
+### 也可作为插件安装（Claude Code / Codex）
+
+同一个 skill 也被打包成这两款 agent CLI 的插件。插件把 skill 作为一个整体安装和升级；上面的 `npx skills add` 路线只安装 skill 目录，不需要任何一个插件。
+
+**Claude Code** —— 把本仓库添加为 marketplace，再从中安装：
+
+```
+/plugin marketplace add https://codeberg.org/reverse-skill-lab/apk-reverse
+/plugin install apk-reverse@apk-reverse
+```
+
+对应的 shell 命令是 `claude plugin marketplace add https://codeberg.org/reverse-skill-lab/apk-reverse` 和
+`claude plugin install apk-reverse@apk-reverse`。安装后 skill 以 `/apk-reverse:apk-reverse` 调用。
+要从本地检出直接加载而不安装，用 `claude --plugin-dir .`。
+
+**Codex** —— 把同一个仓库添加为 marketplace，再加插件：
+
+```
+codex plugin marketplace add https://codeberg.org/reverse-skill-lab/apk-reverse
+codex plugin add apk-reverse@apk-reverse
+```
+
+重启 Codex 让新 skill 生效；用 `$apk-reverse` 显式调用，或让描述匹配隐式触发。
+`codex plugin list --json` 可以看装了什么。
+
+插件文件只有清单 —— Claude Code 用 `.claude-plugin/plugin.json` 和
+`.claude-plugin/marketplace.json`，Codex 用 `.codex-plugin/plugin.json` 和
+`.agents/plugins/marketplace.json`。四份清单都指向 `skills/apk-reverse/` 下那唯一一份 skill，
+skill 内容没有复制。
+
+验证状态：文件已按两家公开的插件格式核对，并由 `tests/unit/test_plugin_manifests.py` 检查
+（必填字段、路径解析和跨清单一致性）。写这份文档时机器上既没有 `claude` 也没有 `codex`，
+所以真正的安装往返是 `unverified`；先跑一遍上面的命令，才能把它记作 `observed`。
 
 ## 环境要求
 
@@ -454,7 +517,7 @@ export APKREV_TOOLS=<dir>:<dir>                  # POSIX
 
 为处理你自己的应用、你被授权分析的样本，以及 CTF/竞赛沙箱而构建。它不含任何内置的第三方二进制，也不含任何目标特定数据。
 
-它覆盖什么、刻意不覆盖什么，写在 `SKILL.md` 顶部 **Coverage** 一节。简版：仅 Android（不含 iOS），并且在经过真实打磨的层上深入 —— dex 补丁、重打包、壳与自定义加载器、native 篡改响应，以及 Flutter/Dart AOT。一次扩展迭代加入了第二梯队的已记录路线：重打包受阻时的**模块侧交付**、**抽取壳恢复**及其 VMP 边界、用于「调用而不是阅读」的**模拟执行与实时 RPC**、针对 OLLVM 的**指令级追踪**、REST 之外的**协议逆向**、当用户态 hooking 可证明够不到时用的**内核路线**图，以及**设备上工具**。随后一次**基准迭代**把公开目标放到这些路线之下（`tests/benchmark.md`）：它加入了 **Java2C 判别**（那种会让 agent 去追一个从不存在的解密 DEX 的误诊）、**split APK / App Bundle 处理**、**无 schema 的 protobuf 解码**、一个 **Dex-VMP 差分**测试台，以及**带版本闸门的内核模块模板** —— 并纠正了先前两条与自身测量结果不一致的说法。随后一次**硬件迭代**加入了软件工具之下的那一层：带诚实 `TracerPid` 账本的**硬件观察点**、带五道闸门的 **ETE/TRBE 差分追踪**，以及**内核侧注入模板** —— 凡是宿主可验证的部分都实测过，凡是设备绑定的部分在闸门打开前一律标注 `unverified`。Unity/IL2CPP 逻辑恢复、React Native/Hermes 字节码内部，以及击败服务端权威**不**在覆盖范围内，skill 的写法就是明说这一点并停下，而不是把最近的一条已记录流程套用到一个它并非为之编写的目标上。
+它覆盖什么、刻意不覆盖什么，写在 `SKILL.md` 顶部 **Coverage** 一节。简版：仅 Android（不含 iOS），并且在经过真实打磨的层上深入 —— dex 补丁、重打包、壳与自定义加载器、native 篡改响应，以及 Flutter/Dart AOT。一次扩展迭代加入了第二梯队的已记录路线：重打包受阻时的**模块侧交付**、**抽取壳恢复**及其 VMP 边界、用于「调用而不是阅读」的**模拟执行与实时 RPC**、针对 OLLVM 的**指令级追踪**、REST 之外的**协议逆向**、当用户态 hooking 可证明够不到时用的**内核路线**图，以及**设备上工具**。随后一次**基准迭代**把公开目标放到这些路线之下（`tests/benchmark.md`）：它加入了 **Java2C 判别**（那种会让 agent 去追一个从不存在的解密 DEX 的误诊）、**split APK / App Bundle 处理**、**无 schema 的 protobuf 解码**、一个 **Dex-VMP 差分**测试台，以及**带版本闸门的内核模块模板** —— 并纠正了先前两条与自身测量结果不一致的说法。随后一次**硬件迭代**加入了软件工具之下的那一层：带诚实 `TracerPid` 账本的**硬件观察点**、带五道闸门的 **ETE/TRBE 差分追踪**，以及**内核侧注入模板** —— 凡是宿主可验证的部分都实测过，凡是设备绑定的部分在闸门打开前一律标注 `unverified`。Unity/IL2CPP 逻辑恢复（含受保护的 metadata 情形）、linker 层的 `.so` 修复、VM 保护器惯用法、Python/Pyarmor 字节码恢复，以及**给 `.so` 接真实调试器**属于**已记录但未实测**的路线 —— 吸收自公开文章，全文标注 `unverified`。React Native/Hermes 字节码内部，以及击败服务端权威**不**在覆盖范围内，skill 的写法就是明说这一点并停下，而不是把最近的一条已记录流程套用到一个它并非为之编写的目标上。
 
 Coverage 一节完整陈述、同时也应当放在这里的四条限定：
 

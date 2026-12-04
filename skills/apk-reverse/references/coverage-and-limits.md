@@ -114,7 +114,10 @@ its own strength note at the top.
 - **Instruction-level tracing and de-obfuscation** — the OLLVM shapes, a Stalker trace, the
   trace-to-CFG route, and the measured boundaries in `native-dbi-and-deobfuscation.md`.
 - **Protocol reversing beyond REST** — protobuf without a schema, gRPC frame capture, the QUIC/HTTP3
-  limit, native-side certificate pinning (`protocol-reverse.md`).
+  limit, native-side certificate pinning, and — for an opaque body — classifying the primitive by
+  differential probes (header length, determinism, diffusion width, the length law) before implementing
+  it
+  (`protocol-reverse.md`).
 - **What to do when userspace hooking provably cannot reach the check** — raw `svc` syscalls,
   `init_array`-early detection, and the kernel-route map with its version gate
   (`kernel-and-environment-hardening.md`).
@@ -136,8 +139,22 @@ its own strength note at the top.
   (`scripts/vm_handler_slice.py`).
 - **Native VM recovery procedure** — the full method (dispatcher-layer separation, register
   anchoring with triple verification, nested segment stacks, STORE-backward slicing, clean-re-VM
-  validation) absorbed from two public write-ups; every step `inferred`, none run here
-  (`native-vm-recovery.md`).
+  validation) plus a devirtualization end state that emits a runnable straight-line program with its
+  constant table, output map and template; absorbed from public write-ups, every step `inferred` and
+  none run here (`native-vm-recovery.md`).
+- **A VM written in the managed layer** — IL2CPP builds whose interpreter is C#: the `dump.cs` shape
+  (opcode array + cursor + `Dictionary<int, delegate>`), the opcode→handler map read out of the
+  constructor, and array literals materialised by `RuntimeHelpers::InitializeArray` rather than stored
+  in `.rodata`; identified only, no managed VM was recovered here (`unity-runtime.md`,
+  `native-vm-recovery.md`).
+- **Comparison gates as prefix oracles** — instrument the comparator's own counter, grow the prefix one
+  position at a time, and decide from the fail-path cost whether the oracle is open (early exit) or
+  closed (digest / fixed-width / constant-time). The cost separation is host-measured on synthetic
+  compares; no real gate was attacked, and a remote check is a different, rate-limited experiment
+  (`account-gates.md`).
+- **Pyarmor builds that wrap the whole file** — three nonce scopes (outer container, per code object,
+  per string) sharing one master key, and why a live dump is structurally incomplete; the
+  counter-mode half is host-measured, the layering itself is absorbed (`python-bytecode-recovery.md`).
 - **JS VMP (jsvmp) recovery** — reading logic protected as a private JS opcode stream: recognition
   signals, the call-it-first route (AST restore + environment fill), stack- and register-machine
   reading procedures, AST instruction extraction with register/immediate typing, the four
@@ -166,12 +183,54 @@ its own strength note at the top.
   for browser targets and never run on an Android long-connection app here — `unverified`
   end to end, with Android capture points `inferred` from documented APIs
   (`protocol-reverse.md` §6).
+- **Unity logic recovery (Mono and readable IL2CPP)** — telling the backends apart by what they
+  ship, dumping `libil2cpp.so` + `global-metadata.dat` with Il2CppDumper, the metadata magic that
+  decides whether the dump is even possible, the four-step IDA import order, a run-time class/method
+  lookup over frida-il2cpp-bridge, and the dnSpy-Unity-mono patch that makes a retail Mono player
+  accept a debugger. Absorbed from public write-ups; no package was dumped here and no patched
+  runtime was built, so every step is `unverified` (`unity-runtime.md`).
+- **Protected IL2CPP metadata** — when the pair is absent, 0 bytes, encrypted, embedded or version-
+  inconsistent: anchoring on the consumer's output pointer, the version-independent header-sizing
+  rule, the repeating-key XOR / custom bytecode-VM / XXTEA container shapes, the second-mapping
+  live dump, and the ELF repair that names symbols again. Absorbed from public write-ups and never
+  executed here (`il2cpp-protected-metadata.md`).
+- **Linker-level SO unpacking and `soinfo` repair** — the `dlopen` pipeline as a loader
+  specification, `load_bias` and segment arithmetic including `seg_page_offset`, `DT_*` parsing,
+  relocation targets and the defining-library-versus-caller bias, the minimal `soinfo` repair set,
+  anti-dump header XOR detected by ELF invariants, the dump window at `LoadSegments`, the narrower
+  window that closes inside `JNI_OnLoad` when self-decryption and watchdog startup share that
+  function, a raw-syscall reader outside a self-hooked libc, and zero-filled unreadable pages.
+  Source-reading synthesis plus two write-ups; no loader was reimplemented here
+  (`linker-and-soinfo-repair.md`).
+- **VM protector analysis** — envelope triage, VM_DATA/VM_CONTEXT/vEIP/vStack anatomy, data-anchored
+  breakpoints, forged-return recognition, trace-then-search-by-constant, virtual eflags as writable
+  data, NAND lowering and branchless select. Absorbed from x86 VMProtect samples; never executed
+  against an Android target here (`vm-protector-analysis.md`).
+- **Python bytecode / Pyarmor recovery** — the MD5 key schedule, AES-CTR nonce construction, the
+  12-byte nonce-XOR VM, version-gated `pyc` parsing and pre-3.8 flag remap, the extra-section TLV,
+  per-code-object and per-string decryption. Absorbed from one public write-up; no sample was
+  unpacked here (`python-bytecode-recovery.md`).
+- **Attaching IDA's remote debug server to a `.so`** — ABI-matched `dbgsrv`, the root server, the
+  wait-for-debugger start plus the JDWP handshake that releases the process, and the
+  `extractNativeLibs="false"` failure where the library is mapped from `base.apk` and no breakpoint
+  can bind. Absorbed from two walkthroughs; never run here, and neither source targeted a hardened
+  app (`ida-so-debugging.md`).
 - **Kernel-side event injection** — invisible watchpoints and register rewrites from a driver, as
   generated templates with their gates; nothing kernel-side was ever compiled or loaded here
   (`kernel-event-injection.md`, `scripts/kernel_instrument_scaffold.py`).
 - **Working from the phone itself** — MT Manager, its APK MCP surface, LSPosed Manager, on-device
   data inspection (`on-device-tooling.md`, `scripts/mt_mcp_probe.py`).
-
+- **Unity + Lua and AssetBundle recovery** — finding a Lua container on top of Unity, repairing the
+  Lua 5.1 header byte, checking the loader's bytecode-only flag, reading the CRC manifest the game
+  actually reads, bounding a partial-encryption window, rebuilding a UnityFS bundle without losing
+  its layout or dependency edges, verifying added/replaced TextAsset read-back, and reading
+  half-encrypted Mono assemblies behind a publisher shell. Absorbed from two anonymised case reports;
+  no package was decrypted or bundle rebuilt here, so every step is `unverified`
+  (`unity-lua-and-assetbundles.md`).
+- **LayaAir native (Conch) DCC recovery** — Conch identification, the path-addressed cache, the
+  filetable checksum, regenerating metadata from shipped content, and the loader patch with its
+  startup-delay race. Absorbed from one case report; no LayaAir package was reversed here
+  (`framework-runtimes.md` §LayaAir native (Conch) specifics).
 ## Dependencies this skill does not ship — name them before the workflow starts
 
 - **JS AST rewriting needs node + babel** (`@babel/parser`/`traverse`/`generator`) — the detector
@@ -189,10 +248,12 @@ its own strength note at the top.
 
 ## Not covered — say so rather than improvise
 
-- **Unity / IL2CPP logic recovery.** `framework-runtimes.md` identifies the runtime and establishes
-  that the dex is not the battlefield; it does not carry the IL2CPP equivalent of `dart-aot.md`.
-  There is no verified recipe here for locating a method inside `libil2cpp.so` plus
-  `global-metadata.dat`.
+- **A *verified* Unity / IL2CPP route.** `unity-runtime.md` and
+  `il2cpp-protected-metadata.md` carry documented routes — backend identification, Il2CppDumper, the
+  IDA import order, the Frida bridge, consumer-side metadata recovery and ELF repair — but nothing in
+  either was run in this record, and neither is the IL2CPP equivalent of `dart-aot.md`: there is no
+  byte-level reading of generated native code here, no opcode map, and no measurement on a stripped
+  or protected package. Do not present a dump as proof that a method was located.
 - **React Native / Hermes bytecode** and Cordova/hybrid internals, beyond runtime identification and
   the generic "find the string, then find what references it" approach. One carve-out: if the JS
   layer's problem is **VMP-protected JavaScript** (a jsvmp opcode literal plus interpreter), that is

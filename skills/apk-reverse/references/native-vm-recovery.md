@@ -5,15 +5,19 @@ xvmp-class IR virtualizer, or any private-bytecode loop — and the question is 
 the handler soup to the guest program. This file owns the recovery procedure; the **capture**
 half lives in `references/ete-diff-tracing.md`, the **slicing** tool in
 `scripts/vm_handler_slice.py`, and the OLLVM-only case in
-`references/native-dbi-and-deobfuscation.md`.
+`references/native-dbi-and-deobfuscation.md`. If the interpreter is itself written in a managed
+language — a C# class holding an opcode array plus a cursor under IL2CPP, or a JS dispatch loop — this
+is the wrong file: `unity-runtime.md` §when the managed layer is itself the interpreter, and
+`jsvmp-recovery.md`, own those shapes.
 
 **Claim strength.** Every method step here is absorbed from two public reverse-engineering
 write-ups (Kanxue, 2026-08/09, titles and authors anonymized in this record; one is a full
 arm64 custom-VM recovery, the other a VMP interpreter recovery with trace-driven IR lifting).
 The write-ups are `observed` by their authors; this repository has **never run any of these
-steps on a real VM target** — everything below is `inferred` from those write-ups, cross-read
-against the open xvmp source facts in `references/ete-diff-tracing.md` §5. The pipeline's
-host-tested pieces (trace parsing, slicing, diffing) carry their own labels where named.
+steps on a real VM target**, so the mechanics below are `unverified` here — reported, not
+reproduced — and the ordering judgements built on them are `inferred`, cross-read against the
+open xvmp source facts in `references/ete-diff-tracing.md` §5. The pipeline's host-tested pieces
+(trace parsing, slicing, diffing) carry their own labels where named.
 
 ## 1. Deciding it is a VM at all
 
@@ -21,6 +25,9 @@ None of the signals below proves a VM alone — a big switch, a state machine, a
 table and an event dispatcher all look similar. The judgement is **several appearing together**:
 
 1. one large native function, called often, taking a chunk of external data;
+
+If the missing piece is not the dispatcher but *what a handler computes* — no `cmp`/`sub`, a flags
+slot written to the virtual context, `and/or/not` runs — `vm-protector-analysis.md` owns that idiom.
 2. a loop that reads a cursor from one buffer, dispatches on the value read, and writes the
    cursor back — the `while(running){ opcode=code[pc]; execute(opcode); pc=next_pc; }` shape;
 3. a **virtual register file**: many paths access `base + index*8` (or *4, *2) where *index*
@@ -48,6 +55,22 @@ proves nothing about which layer it is. Judge by behaviour, not shape:
 
 Mislabelling the CFF table as `VM_HANDLER_TABLE` poisons everything downstream: every
 opcode→handler pair after it is wrong. The write-up's first correction was exactly this.
+
+### 2.1 Encoded handler tables
+
+A table entry does not have to be a pointer. One ARM64 sample stored 64-bit values that only become
+targets after adding a constant (`table[i] + 0x740078FC`, yielding offsets such as `0x3BA04`).
+Resolve both arms arithmetically before deciding which one is semantically required, then patch the
+conditional, not the table. When a callee is patched, undefine and rebuild the caller, or the
+decompiler keeps the stale target and the next reading is wrong.
+
+### 2.2 A dispatcher invariant worth exploiting
+
+When the obfuscator routes every transfer through one register (`r9` in one sample, `rdx` in
+another) and the landing instruction is a benign `nop`, enumerate real blocks by filtering the trace
+for "indirect jump through that register whose target begins with `nop`". That skips symbolic
+simplification of the MBA expressions entirely. The register is sample-specific; the invariant is the
+benign landing instruction.
 
 ## 3. Do not fully deflatten first — chase the VM data flow
 
@@ -152,7 +175,50 @@ pre-IP and post-IP are both recorded (`0x2 -> 0x3`), the 200k-line IR sequence *
 execution trace: +1 is fallthrough, jumps are branches, back-edges are loops — the guest CFG
 falls out. That is the end state this file walks toward: the guest program as data.
 
-## 11. Where this repository's tools plug in
+## 11. The other end state: a program you can run
+
+Sections 1–10 aim at a guest program you can **read**. When the interpreter implements one
+deterministic function — a request signer, a decoder, a checksum — the cheaper deliverable is a
+program you can **run**, and the handler semantics never need to be understood. (`unverified`: one
+write-up reports the route; this record did not run it.)
+
+1. **Fix the boundary.** One native entry that takes a buffer in and produces a buffer out.
+   Everything inside is the VM; everything outside is protocol.
+2. **Symbolic input, concrete everything else.** Seed the input bytes as symbols and run the VM (live,
+   or over the recorded trace). Constant-fold every node whose value does not depend on them; delete
+   loops and branches whose condition folds. What cannot fold is the part you must reproduce.
+3. **What remains is straight-line.** An SSA list of `(op, args)`, where `args` are constants or the
+   indices of earlier nodes, and `op` is the ALU subset the real semantics needed — read input byte,
+   load from the constant table, add/sub, and/or/xor, shift, truncate, sign-extend. No loop, no
+   dispatcher, no handler table.
+4. **Capture four artifacts together, from one trace.** They are only valid as a set:
+   - the program;
+   - the constant table and its base (program offsets are relative to it);
+   - the **output map** — which node byte lands at which output offset;
+   - the **output template** — the fixed characters the transform does not compute.
+
+   The map and the template are what people skip. Without them the transform is right and the string
+   is wrong, which looks like an off-by-one in the algorithm and is not.
+5. **Implement it in tens of lines.** A loop over `(op, args)` with a value array. No emulator, no JNI,
+   no device — a function you can call at unit-test speed.
+
+**Version binding.** The program is a property of one build. Store the library's fingerprint (size and
+build id) beside it and re-extract on upgrade: the tables and the map move even when the algorithm
+does not. Say which build a program came from; an extract with no fingerprint is not reproducible.
+(`inferred` for the fingerprint discipline; `unverified` for the source's report that the tables move
+on update.)
+
+**Validation is per node, not per output.** Compare node values at several checkpoints against a
+device run. A node that is right in value but wrong in width (32-bit truncation where the VM kept 64)
+passes the final comparison on some inputs and fails on others — §9's failure seen from the other
+side. (`inferred` from §9.)
+
+**Boundary.** This route needs a deterministic, input-driven computation. If the VM folds in a device
+id, a timestamp or a nonce, those become constants from one trace, and the honest claim is
+"reproduces one device's answers", not "implements the algorithm". For a signer that is often exactly
+enough, but the report has to say which claim it is making.
+
+## 12. Where this repository's tools plug in
 
 | Step | Tool |
 |---|---|
@@ -174,4 +240,5 @@ falls out. That is the end state this file walks toward: the guest program as da
 - [ ] segments stacked if entry can nest (§7); slicer's nested-loop diagnostic honoured
 - [ ] operand slicing seeded on all STOREs; byte provenance (not value) decides folding
 - [ ] clean re-VM runs real bytecode against trace ground truth before any IR is trusted
-- [ ] labels: write-up methods `inferred`, shipped tools `observed` (host), no VM target run here
+- [ ] labels: write-up mechanisms `unverified`, ordering judgements `inferred`, shipped tools `observed` (host), no VM target run here
+- [ ] if the deliverable is a callable signer/decoder: §11's four artifacts captured as a set, program pinned to a build fingerprint

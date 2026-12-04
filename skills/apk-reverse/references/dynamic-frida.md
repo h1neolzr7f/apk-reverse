@@ -223,6 +223,46 @@ Interceptor.attach(f, {
 });
 ```
 
+### Native registration, load order and late mapping
+
+Five mechanics that a plain `Interceptor.attach` misses. They are absorbed from a public Frida
+cookbook and not measured here; the failure each one prevents is.
+
+**A `RegisterNatives` table is walked once.** Enumerate `libart.so` symbols, keep names containing
+`JNI` but **not** `CheckJNI` (the debug wrapper duplicates the export), attach the `RegisterNatives`
+you find, and read `args[2]` as an array of `JNINativeMethod`: name pointer at `+0`, signature
+pointer at `+ptr_size`, native entry at `+2*ptr_size`. Because registration happens before
+`dlopen` returns, attach-to-running-process sees nothing; spawn with `-f`.
+
+**A module may not be mapped when the script loads.** Gate the real hook on module load: attach both
+`dlopen` and `android_dlopen_ext` (the latter for newer Android), match the path in `onEnter`, and
+install the target hook in `onLeave`. A `Module.findBaseAddress` that returns `null` at injection
+time is an ordering problem, not a missing library.
+
+**Read registers at the instruction *after* the one that sets them.** Attaching at `0x...1C` to read
+a register written by the instruction at `0x...18` sees the old value on some compilers. Attach to
+the next instruction and read `this.context.xN`. For Thumb, pass `base.add(off).add(1)` to the
+disassembler, or it decodes in ARM mode and every mnemonic is nonsense.
+
+**JNI argument shapes are readable without a decompiler.** A pointer argument wants `hexdump`; a
+small positive integer is often a length; `&x` is an output buffer; a pointer-to-pointer needs one
+more `readPointer()` before the dump. For a `jstring`, use
+`ptr(Java.vm.tryGetEnv().getStringUtfChars(args[n])).readCString()`, and the same on `retval`.
+If the routine is a C++ member, active invocation needs the right convention:
+`new NativeFunction(addr, 'int', ['pointer','int'], 'thiscall')`.
+
+**Patch the init function, not the exit it calls.** When a library's `DT_INIT` is the check, hooking
+`kill`/`exit` is often too late or never reached. Enumerate the linker's symbols for
+`__dl__ZL13call_functionPKcPFviPPcS2_ES0_`; on enter, `args[0]` is the tag (`DT_INIT`), `args[1]`
+the function, `args[2]` the library path. Match the path and patch the function's first bytes to two
+Thumb NOPs (`00 bf 00 bf`) **while `call_function` is running**, before the loader calls it. Patching
+after `dlopen` returns is by definition after the check has run.
+
+**OLLVM does not flatten the call graph.** When the decompiler output is unreadable, prioritize calls
+that sit outside `if`/`while` bodies, infer the algorithm family from constants used on
+non-conditional paths, and hook the candidate rather than reading the graph. A hook that prints the
+input/output shapes is cheaper evidence than a deobfuscated listing.
+
 ### Network / domain observation (cheap and very informative)
 ```javascript
 const Inet = Java.use('java.net.InetAddress');
@@ -495,6 +535,7 @@ runtime-grade information, and they are often enough to finish the job:
 | **Static instrumentation** — load a gadget/small agent by modifying the APK (e.g. an injected `Application` wrapper, a gadget `.so` added to `lib/<abi>/` and wired from the manifest) | Hooks run from process start with no external attach, no `ptrace`, no server process on the device to be found | Must repack and re-sign; the build you observe is no longer byte-identical to the original, so **it cannot serve as the unmodified control** (`verification.md` §the control build rule) |
 | **Static read of the answer** — the check's inputs are usually visible: the field it reads, the string it compares, the response field it trusts | Often enough to plan a patch without ever observing | You do not learn the live values; combine with `runtime-data.md` for local state |
 | **Self-recorded evidence** — the app's own cached responses, logs, or on-disk state | Real runtime data with no injection at all (a HTTP cache, a pref, a JSON snapshot left behind by a normal launch) | Only what the app happened to persist; needs one clean launch and then a filesystem read |
+| **A real debugger** — IDA's `dbgsrv` on the device, `am start -D`, and the JDWP handshake that releases the process | single-step, register and stack reads at an exact instruction, and one-shot breakpoints without writing a hook | needs a debuggable build, leaves `TracerPid` non-zero, and its software breakpoints are visible in mapped pages — `ida-so-debugging.md` |
 | **`LD_PRELOAD`** — the classic libc-interposition route | function-level interception with no on-device agent | effectively closed on Android: zygote-forked apps do not inherit your environment, restricted processes drop it, and linker namespaces limit which `.so` paths load at all (namespaces: Android 7.0+, fully in force from 8.0/Treble — older targets are less constrained); the debuggable-build `wrap.sh` escape hatch is the one place it still works. *(inferred — absorbed from milksu.org notes, retrieved 2026-10-19)* |
 
 The last one is worth remembering because it is the cheapest and it is easy to

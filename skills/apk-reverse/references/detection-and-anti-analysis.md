@@ -257,6 +257,29 @@ shipped library. A crash frame in JIT output cannot be mapped to a file offset. 
 API where the framework compiles reflection at runtime, and treat "the frame has no file" as a fact
 about compilation, not as a hidden module.
 
+### Filter signals by module before believing them
+
+A process under instrumentation produces signals that are not the target's. ART takes an implicit
+`SIGSEGV` for null and bounds checks inside `boot*.oat`, `*.odex` and anonymous JIT pages, and resumes
+the thread in its own handler. A deliberate crash, a protector's kill and the runtime's own fault can
+all reach your observer looking identical: "signal 11". (`unverified`: documented ART behaviour plus the
+source's observation — no trace of it was taken in this record.)
+
+The tuple that discriminates is **(signal, faulting address, faulting module)**, not the signal number.
+Count a signal only when the address resolves inside the library you are studying; log the rest and
+let them through untouched.
+
+Two consequences:
+
+- **Do not install a handler that swallows what the runtime expects to handle.** ART's implicit faults
+  are how its null checks work; swallowing them turns a healthy process into a mysterious hang. A
+  handler that intercepts signals has to forward anything whose faulting module is not the target.
+  (`inferred`.)
+- **A `boot*.oat` or `odex` frame in a crash record is the runtime's, not the shell's.** Chasing it
+  produces "the VM is corrupting memory" when the truth is that the VM's own fault handling ran.
+  (`inferred`: a consequence of the attribution rule, not a case measured here.)
+
+
 ### Stage 6: the precise stop, and the static alternative to it
 
 **Input signal:** a named module + offset from Stage 2, Stage 3 or Stage 5. **Action:** neutralise
@@ -278,6 +301,16 @@ so hooking `exit`/`kill` really does see callers that go through libc. A shell l
 hand showed 21 byte-scan "svc sites" that were all **data**, with no call-number load anywhere near
 them: a byte scan for `svc` matches inside data, so read the neighbours before believing a count.
 That distinction — structural absence vs. observed absence — is what Stage 6 is for.
+
+### Timing-delayed checks: hook the delay, not the branch
+
+A check that appears only after you hook a particular library, and appears **seconds later**, may be
+measuring elapsed time rather than reacting immediately. The primitive is usually `sleep` or
+`nanosleep`: hook it, rewrite `args[0]` to a large value, and take a backtrace from the hook. If the
+delayed popup disappears and the backtrace names one module plus a handful of offsets, those callers
+are the next static target. This is lower-risk than patching the checker because it changes the
+measurement, not the decision — and it gives you the module to read. (`unverified`: absorbed from one
+write-up; not run here.)
 
 ### The routing chain, on one page
 

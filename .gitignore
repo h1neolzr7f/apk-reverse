@@ -38,9 +38,18 @@ tools/
 # resting on "nobody has added them yet".
 .ref/
 
+# A public skill clone read by the 2026-11 game-reserve absorption pass. Same rule: the method
+# and the anonymised record ship, the upstream tree does not.
+game-reserve/
+
 # sandbox installs made while testing `npx skills add .` against this repo
 .claude/
-.agents/
+# Keep ignoring installed skills, but let the tracked Codex marketplace through.
+# A bare `.agents/` here would hide it and git would refuse to descend to un-ignore it.
+.agents/*
+!.agents/plugins/
+.agents/plugins/*
+!.agents/plugins/marketplace.json
 *.log
 *.jsonl
 *.pcap

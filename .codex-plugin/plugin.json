@@ -1,0 +1,32 @@
+{
+  "name": "apk-reverse",
+  "version": "1.0.0",
+  "description": "Reverse engineer, debloat, de-ad, patch, repack and verify Android APKs. Bundles the apk-reverse Agent Skill with its references and scripts.",
+  "author": {
+    "name": "newliver666",
+    "url": "https://codeberg.org/reverse-skill-lab"
+  },
+  "homepage": "https://codeberg.org/reverse-skill-lab/apk-reverse",
+  "repository": "https://codeberg.org/reverse-skill-lab/apk-reverse",
+  "license": "MIT",
+  "keywords": [
+    "android",
+    "apk",
+    "reverse-engineering",
+    "dex",
+    "frida",
+    "security"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "APK Reverse",
+    "shortDescription": "Reverse engineer, debloat, patch and repack Android APKs.",
+    "longDescription": "A procedure-driven Agent Skill for Android APK work: classification gates, surgical dex patching, repacking, runtime analysis and a definition of done that requires verification.",
+    "developerName": "newliver666",
+    "category": "Security",
+    "defaultPrompt": [
+      "Reverse engineer this APK and tell me what is feasible."
+    ],
+    "brandColor": "#49454F"
+  }
+}

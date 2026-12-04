@@ -1,0 +1,16 @@
+{
+  "name": "apk-reverse",
+  "description": "Agent Skill for Android APK reverse engineering and patching.",
+  "owner": {
+    "name": "newliver666",
+    "url": "https://codeberg.org/reverse-skill-lab"
+  },
+  "plugins": [
+    {
+      "name": "apk-reverse",
+      "source": ".",
+      "description": "Classify, patch, repack and verify Android APKs. The skill is invoked as /apk-reverse:apk-reverse.",
+      "category": "security"
+    }
+  ]
+}

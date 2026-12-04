@@ -71,9 +71,22 @@ built on them has nothing to check itself against.
   `aarch64` cross-compiler, `make` or `ndk-build`, and there is no kernel source. One structural
   correction survives without a measurement and is worth more than the templates: **an ordinary
   KernelSU module is a userspace module and cannot change a syscall return value.**
-- **Unity / IL2CPP logic recovery, React Native / Hermes bytecode and Cordova internals, and every
-  iOS or `.ipa` workflow.** The runtime can be identified; the logic recovery is not covered, and
-  there is no verified recipe for locating a method inside `libil2cpp.so` plus `global-metadata.dat`.
+- **React Native / Hermes bytecode and Cordova internals, and every iOS or `.ipa` workflow.** The
+  runtime can be identified; the internals are not covered.
+- **A measured Unity / IL2CPP route.** `unity-runtime.md` documents backend identification,
+  Il2CppDumper, the IDA import order, the Frida bridge and the dnSpy-Unity-mono patch, and
+  `il2cpp-protected-metadata.md` documents the absent/encrypted/embedded/version-lying cases plus the
+  live-image dump and ELF repair — but nothing in either was executed here, there is no byte-level
+  reading of generated native code, and no package was tested protected. Do not report a successful
+  dump as a located method.
+- **A measured linker-level `.so` repair, VM-protector analysis or Python bytecode recovery.**
+  `linker-and-soinfo-repair.md`, `vm-protector-analysis.md` and `python-bytecode-recovery.md` are
+  absorbed routes: the arithmetic and idioms are documented, but no loader was reimplemented, no
+  protected VM was traced, and no Pyarmor sample was unpacked here. Every field offset is
+  version-specific; a repair or a key that works on one build is not evidence for the next.
+- **A measured debugger attach.** `ida-so-debugging.md` documents the `dbgsrv` route and the
+  `am start -D` + JDWP handshake, never run here; the `extractNativeLibs="false"` chapter is the
+  recorded failure mode, not a fix verified on a hardened build.
 - **Defeating a server-side authority.** This skill determines *who owns a gate*, not how to break an
   authorization the server performs. Report it as a residual instead of patching harder.
 
@@ -102,7 +115,12 @@ built on them has nothing to check itself against.
 - **No real OLLVM trace and no trace pipeline verified on a device.** Exclusion keeps a target alive
   but does not restore event delivery, and a zero-event trace is a boundary to identify rather than a
   recipe to follow.
-
+- **The Unity + Lua / AssetBundle and LayaAir Conch routes were never exercised here.** The Lua
+  header repair, bundle CRC selection, UnityFS partial-encryption windowing, bundle rebuild traps,
+  TextAsset read-back, half-encrypted Mono assemblies and the LayaAir DCC checksum are absorbed from
+  two public case reports; no Unity or LayaAir package was decrypted, rebuilt or installed in this
+  repository. Treat every step in `references/unity-lua-and-assetbundles.md` and
+  `references/framework-runtimes.md` §LayaAir native (Conch) specifics as `unverified`.
 ## Conclusions that changed — an older copy may still state the old one
 
 Each of these was a claim this skill used to make and no longer does. If you are reading a copy or a

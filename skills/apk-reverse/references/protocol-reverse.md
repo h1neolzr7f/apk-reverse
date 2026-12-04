@@ -138,6 +138,21 @@ The measured record for this tool -- every command, both input forms, the round 
 framing mistake it does *not* protect you from -- is in
 `references/evidence-summary.md` §The capability matrix.
 
+### 1.1 If the body is self-describing, skip the schema hunt
+
+Not every binary body is protobuf. **MessagePack** is self-describing: the first byte is a type and
+length tag, and maps/arrays carry their own shape, so a decoder needs no `.proto` and no generated
+code. Plausible leading tags are fixmap `0x80`-`0x8f`, fixarray `0x90`-`0x9f`, positive fixint
+`0x00`-`0x7f`, `str8 0xd9` and `map16 0xde`; the confirmation is a full decode with no leftover
+bytes. Re-encode with the same library (`packb`/`unpackb`) and re-encrypt with the app's own
+routine.
+
+**Prefer mutating the outbound request over the inbound response.** A response edit can make the UI
+render an unlocked state while the server still authorizes the live entry, so the change is visible
+and ineffective; a request edit changes what the server is asked to do. When both directions are
+available, test both once and record which one the server re-derives. (`unverified`: absorbed from
+one write-up; no MessagePack target was captured here.)
+
 ## 2. Recovering the schema from the APK
 
 ### What generated protobuf code looks like
@@ -354,7 +369,83 @@ frame's dependency set, and the envelope decodes stably across several samples. 
 is still "which state did this frame consume", no amount of body decoding helps — go capture the
 missing family first.
 
-## 7. Failure modes
+## 7. Encrypted bodies — classify the primitive before you implement it
+
+**Load this when** the body is opaque: a long base64/hex field in the query, a binary request body, a
+fixed prefix on every response — and the transform lives in a native library or a helper class.
+
+Three black-box experiments on captured pairs, before any static work. The probes themselves were
+host-checked here on AES-128 through `openssl` (commands and output in the verification record,
+`docs/tool-verification/EXTENSION-ref-absorption-2026-10b.md`, under "Verification pass"). What they prove
+about *your* target is one step further, and stays `inferred` until you vary the key and the
+request.
+
+1. **Header length.** Encrypt two payloads under the same key and decode both. A constant first N
+   bytes ⇒ a deterministic header: fixed plaintext, or derived from the key/IV. A prefix that changes
+   when the key changes ⇒ keyed. A prefix that changes per request ⇒ a per-message nonce.
+   (`observed` on synthetic inputs.)
+2. **Determinism, then diffusion width.** Encrypt `P` and `P || X`, and XOR the ciphertexts. Zeros
+   over the common prefix ⇒ the construction is deterministic under a fixed key and IV — **and that
+   is all it proves.** Measured: CTR, CBC and ECB all give zero prefix-XOR at a fixed IV, so this
+   experiment cannot separate a stream cipher from a block mode. (An earlier draft of this file said
+   it could; one run falsified it.) Repeat with a different IV: a CTR-style mode diverges, and so does
+   any mode that carries a per-message nonce.
+
+   The separation comes from a one-byte plaintext flip, counted over the ciphertext: **1 changed
+   byte** ⇒ a keystream independent of the plaintext (measured: CTR, 1 of 32); **every block from
+   that point on** ⇒ a chained mode (measured: CBC, 32 of 32); **exactly one block** ⇒ ECB (measured:
+   16 of 32, later blocks untouched). (`observed`, host.)
+3. **Length law.** `len(c) = len(p)` ⇒ no padding — which fits CTR and a `nopad` block mode equally,
+   so it never decides alone. `len(c) = b * ceil((len(p)+1)/b)` ⇒ a padded block mode (PKCS#7;
+   checked for b = 16, p = 0…32). A compressed prefix with a constant length relation ⇒
+   compress-then-encrypt, and the plaintext you are looking for is the compressor's output.
+   (`observed`, host.)
+
+The classification decides what you implement: a keystream cipher needs its keystream and nothing
+else; a chained mode needs the mode and the IV; ECB needs neither to explain its structure. Skipping
+this step is how a standard construction gets reimplemented as something exotic.
+
+### A custom-looking transform may be a wrapper that cancels
+
+Wrapper arithmetic is cheaper to check than to rewrite. Two shapes cover most of what looks strange:
+
+- **Involution applied symmetrically.** A transform with `f(f(x)) == x` that is called on the way in
+  *and* on the way out contributes nothing. The common disguise is a mask pair:
+  `(x & ~m) | (~x & m)` is exactly `x ^ m`. Exhaustively checked here over all 8-bit `(x, m)` pairs
+  and 200,000 random 16-bit pairs: zero counterexamples, and the composition is an involution. If
+  both encrypt and decrypt call it, drop it and recover the standard primitive underneath.
+  (`observed`, host — the algebra; whether a target's wrapper is that shape is `inferred`.)
+- **A fixed permutation.** The same 256-byte table applied to every input with no key dependence is
+  an encoding, not encryption. Index it out and compare against known S-boxes. (`inferred`.)
+
+Test the composition before reimplementing: apply the function twice, and check whether the caller
+uses it twice. If it cancels, the algorithm is standard and the reason it looked unfamiliar is now
+written down.
+
+### The last mile is encoding, not crypto
+
+Two non-cryptographic differences fail signatures that are otherwise correct. Both are invisible in
+the algorithm and both are cheap to eliminate:
+
+- **The client's encoder may be Java's.** `URLEncoder` writes a space as `+`, leaves `*`, `-`, `_`,
+  `.` alone, and percent-encodes `~` as `%7E` with uppercase hex over UTF-8. Python's does the
+  opposite on two of those: measured on this host, `quote` gives `a%20b~%2A-_.` (space `%20`, `*`
+  encoded, `~` kept) and `quote_plus` gives `a+b~%2A-_.` (space `+`, `*` still encoded). Reimplement
+  what the client does and check it against one captured parameter, not against documentation.
+  (Python side `observed`; the Java side is `unverified` here — no JDK on the analysis host — and is
+  quoted from the JDK API contract, so confirm it on one captured value.)
+- **Compressed bytes are implementation-defined.** Measured: `zlib.compress(data, 1)` and `(data, 9)`
+  produce different byte streams (49 vs 48 bytes) for the same payload, and both decompress to it.
+  Whether the difference breaks a signature is a property of the **server**: if it decompresses and
+  checks a CRC or the plaintext, byte equality is not required; if it compares the stored blob, it
+  is. One mutation tells you which. (The general claim is `observed`; the specific liblz4-vs-python-
+  lz4 divergence is `unverified` — no lz4 binding here.)
+
+**Boundary.** None of the three experiments needs the `.so`; that is the point. When the keystream is
+derived per message from a device secret, the native route comes back and §5's attribution applies.
+(`inferred`.)
+
+## 8. Failure modes
 
 **A decode that looks valid but is not.** protobuf is self-synchronising enough that random bytes
 often decode into a plausible-looking field list. Guard against it by (a) decoding several samples of
